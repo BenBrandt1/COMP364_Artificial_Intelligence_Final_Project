@@ -23,7 +23,7 @@ def run_knn():
 
     # 5-fold stratified cross-validation
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    search = GridSearchCV(pipe, param_grid, scoring="roc_auc", cv=cv, n_jobs=-1)
+    search = GridSearchCV(pipe, param_grid, scoring="roc_auc", cv=cv)
     search.fit(X_train, y_train)
 
     # Fit the best parameters found and score untouched test set
@@ -37,7 +37,5 @@ def run_knn():
 if __name__ == "__main__":
     y_test, y_pred, y_prob, search = run_knn()
     print("=== KNN ===")
-    print("Best params:", search.best_params_)
-    print("CV AUC:", search.best_score_)
     print(classification_report(y_test, y_pred))
     print("Test AUC:", roc_auc_score(y_test, y_prob))
