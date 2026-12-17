@@ -1,7 +1,14 @@
+"""Random Forest baseline (best model from the original project).
+
+Fits a 200-tree RandomForestClassifier on all predictors. Trees need no
+scaling, so the features are used as-is. run_random_forest() returns
+(y_test, y_pred, y_prob, fitted_model), the same layout as the other models.
+Running this file directly prints a classification report and test AUC.
+"""
+
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, roc_auc_score
 from utils import load_split
-
 
 def run_random_forest():
     # Load train/test split for RF model

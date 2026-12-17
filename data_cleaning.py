@@ -1,7 +1,15 @@
+"""Clean the raw UCI credit card default data.
+
+Folds undocumented EDUCATION codes (0, 5, 6) into 4 ("other") and MARRIAGE
+code 0 into 3 ("other"), clips bill and payment amounts to >= 1, and adds
+engineered features: total billed, total paid, and the logs of total
+billed, total paid, and credit limit.
+"""
+
 import pandas as pd
 import numpy as np
 
-# Path to the raw CSV file on GitHub
+# Path to the raw CSV file
 credit_df = pd.read_csv("data/COMP364_Data.csv")
 
 #EDUCATION: valid values are {1, 2, 3, 4}, others replaced with 4 ("others")

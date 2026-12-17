@@ -1,3 +1,16 @@
+"""Two-branch 1D convolutional network in PyTorch.
+
+Treats each customer's six months of history (payment status, bill amount,
+payment amount) as a 3-channel sequence of length 6 and runs it through Conv1d
+layers. Non-temporal features (age, limit, demographics, totals) go through a
+separate dense branch. The two branches are concatenated and passed to a
+final classifier that outputs one logit. Monthly dollar amounts are
+log-transformed, and all scalers and encoders are fit on training data only.
+run_cnn() returns (y_test, y_pred, y_prob, dict with the model, preprocessors,
+and loss histories). predict_new() scores raw customer rows.
+Running this file directly prints a classification report and test AUC.
+"""
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -91,7 +104,8 @@ def prepare_tensors():
 
     return (pack(X_tr, y_tr, series_scaler, static_prep),
             pack(X_val, y_val, series_scaler, static_prep),
-            pack(X_test, y_test, series_scaler, static_prep))
+            pack(X_test, y_test, series_scaler, static_prep),
+            (series_scaler, static_prep))
 
 
 class TimeSeriesCNN(nn.Module):
@@ -212,16 +226,23 @@ def predict(model, series, static, threshold=0.5):
         prob = torch.sigmoid(model(series, static)).numpy()
     return (prob >= threshold).astype(int), prob
 
+def predict_new(art, X_df):
+    """Default probabilities for raw customer rows (same columns as load_split)."""
+    df = log_money(X_df)     # same log transform used in training
+    s = series_tensor(df, art["series_scaler"])
+    x = static_tensor(df, art["static_prep"])
+    return predict(art["model"], s, x)[1]
+
 def run_cnn():
     """Train and evaluate the CNN end to end.
 
-    Returns (y_test, y_pred, y_prob, (model, train_hist, val_hist)), matching
+    Returns (y_test, y_pred, y_prob, a dictionary with model, preprocessors, and loss histories), matching
     the return layout of the other models' run_* functions.
     """
     torch.manual_seed(SEED)     # controls weight init and batch shuffling
     np.random.seed(SEED)
 
-    train, val, test = prepare_tensors()
+    train, val, test, (series_scaler, static_prep) = prepare_tensors()
     # train[1].shape[1] is the number of static features after encoding
     model = TimeSeriesCNN(train[1].shape[1], IN_CHANNELS, NUM_STEPS, CHANNELS,
                           KERNEL_SIZE, STRIDE, PADDING, NUM_CONV_LAYERS,
@@ -232,11 +253,11 @@ def run_cnn():
     S_te, X_te, y_te = test
     y_pred, y_prob = predict(model, S_te, X_te)
     y_test = y_te.numpy().astype(int)
-    return y_test, y_pred, y_prob, (model, train_hist, val_hist)
-
+    return y_test, y_pred, y_prob, {"model": model, "series_scaler": series_scaler, "static_prep": static_prep,
+                                    "train_hist": train_hist, "val_hist": val_hist}
     
 if __name__ == "__main__":
-    y_test, y_pred, y_prob, (model, tr, va) = run_cnn()
+    y_test, y_pred, y_prob, art = run_cnn()
     print("=== CNN ===")
     print(classification_report(y_test, y_pred))
     print("Test AUC:", roc_auc_score(y_test, y_prob))

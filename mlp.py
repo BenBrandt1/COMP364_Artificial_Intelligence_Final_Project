@@ -1,3 +1,15 @@
+"""MLP in PyTorch.
+
+Fully connected hidden layers with ReLU and a single-logit output, trained
+with Adam and binary cross-entropy. A validation set is carved from the
+training data to track overfitting, and the preprocessor is fit on training
+data only. Hyperparameters (depth, width, epochs, batch size, learning rate)
+are set by the constants at the top of the file.
+run_mlp() returns (y_test, y_pred, y_prob, dict with the model, preprocessor,
+and loss histories). predict_new() scores raw customer rows.
+Running this file directly prints a classification report and test AUC.
+"""
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -41,7 +53,7 @@ def prepare_tensors():
     """
     X_train, X_test, y_train, y_test = load_split()
 
-    # Validation slice carved from TRAIN only; test stays untouched
+    # Validation slice carved from train only; test stays untouched
     X_tr, X_val, y_tr, y_val = train_test_split(
         X_train, y_train, test_size=0.2, random_state=SEED, stratify=y_train)
 
@@ -50,7 +62,7 @@ def prepare_tensors():
     X_val = prep.transform(X_val)
     X_te = prep.transform(X_test)
 
-    return t(X_tr, y_tr), t(X_val, y_val), t(X_te, y_test)
+    return t(X_tr, y_tr), t(X_val, y_val), t(X_te, y_test), prep
 
 
 class MLP(nn.Module):
@@ -128,17 +140,22 @@ def predict(model, X, threshold=0.5):
     return (prob >= threshold).astype(int), prob
 
 
+def predict_new(art, X_df):
+    """Default probabilities for raw customer rows (same columns as load_split)."""
+    X = torch.tensor(to_dense(art["prep"].transform(X_df)), dtype=torch.float32)
+    return predict(art["model"], X)[1]
+
 def run_mlp():
     """Train and evaluate the MLP end to end.
 
-    Returns (y_test, y_pred, y_prob, (model, train_hist, val_hist)), matching
+    Returns (y_test, y_pred, y_prob, a dictionary with model, preprocessors, and loss histories), matching
     the return layout of run_knn() and run_random_forest() so all models can
     be compared the same way.
     """
     torch.manual_seed(SEED)   # controls weight init and batch shuffling
     np.random.seed(SEED)
 
-    train, val, test = prepare_tensors()
+    train, val, test, prep = prepare_tensors()
     model = MLP(train[0].shape[1], MODEL_WIDTH, MODEL_DEPTH)
 
     train_hist, val_hist = train_model(model, train, val, EPOCHS, BATCH_SIZE)
@@ -146,11 +163,11 @@ def run_mlp():
     X_te, y_te = test
     y_pred, y_prob = predict(model, X_te)
     y_test = y_te.squeeze(1).numpy().astype(int)
-    return y_test, y_pred, y_prob, (model, train_hist, val_hist)
+    return y_test, y_pred, y_prob, {"model": model, "prep": prep, "train_hist": train_hist, "val_hist": val_hist}
 
 
 if __name__ == "__main__":
-    y_test, y_pred, y_prob, (model, tr, va) = run_mlp()
+    y_test, y_pred, y_prob, art = run_mlp()
     print("=== MLP ===")
     print(classification_report(y_test, y_pred))
     print("Test AUC:", roc_auc_score(y_test, y_prob))   

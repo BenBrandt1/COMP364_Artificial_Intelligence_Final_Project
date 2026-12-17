@@ -1,9 +1,18 @@
+"""K-Nearest Neighbors classifier with cross-validated tuning.
+
+Builds a Pipeline (one-hot encoding + scaling, then KNN) so preprocessing is
+re-fit inside each fold. A 5-fold stratified grid search over the number of
+neighbors and the voting weights picks the best setting by ROC AUC. The best
+model is then scored once on the untouched test set.
+run_knn() returns (y_test, y_pred, y_prob, fitted GridSearchCV).
+Running this file directly prints a classification report and test AUC.
+"""
+
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.metrics import classification_report, roc_auc_score
 from utils import load_split, make_preprocessor
-
 
 def run_knn():
     # Train/Test split for KNN

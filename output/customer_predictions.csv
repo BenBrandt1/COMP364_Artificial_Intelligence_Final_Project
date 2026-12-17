@@ -1,0 +1,6 @@
+,Random Forest,KNN,MLP,CNN,Original RF
+"C1: 28F single, small limit, responsible",0.25,0.144,0.2144,0.4001,0.31
+"C2: 52M married, moderate limit, mild",0.05,0.0683,0.0736,0.0335,0.055
+"C3: 23M single, high limit, overspends",0.645,0.6505,0.7995,0.5785,0.59
+"C4: 24F single, heavy spender, no payments",0.485,0.7135,0.8583,0.8644,0.605
+"C5: 37M married, pays in full",0.005,0.0104,0.062,0.0307,0.01
